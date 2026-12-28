@@ -1,0 +1,12 @@
+# Şifreler ve anahtarlar
+.env
+*.pem
+*.tfstate*
+.terraform/
+
+# Python
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+venv/
+.venv/

@@ -1,0 +1,53 @@
+# İki kutu birlikte çalışır: web (uygulama) ve db (veritabanı).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: siparis
+      POSTGRES_DB: siparis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Önce .env dosyasını oluşturun, README'ye bakın}
+    volumes:
+      - veri:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siparis -d siparis"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://siparis:${POSTGRES_PASSWORD}@db:5432/siparis
+    ports:
+      # Yalnızca bu bilgisayardan açılır.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/saglik', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Yalnızca "docker compose run --rm test" yazılınca çalışır.
+  test:
+    profiles: [test]
+    image: python:3.13-slim
+    working_dir: /kod
+    volumes:
+      - .:/kod:ro
+    environment:
+      TEST_DATABASE_URL: postgresql://siparis:${POSTGRES_PASSWORD}@db:5432/siparis_test
+      ANA_VERITABANI: postgresql://siparis:${POSTGRES_PASSWORD}@db:5432/siparis
+      PYTHONDONTWRITEBYTECODE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt
+      && python tests/veritabani_olustur.py
+      && pytest -p no:cacheprovider"
+
+volumes:
+  veri:

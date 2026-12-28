@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sipariş Takip</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="ust">
+  <div class="ic">
+    <p class="ad">Sipariş Takip <span>{{ bugun|tarih }}</span></p>
+    <h1>{{ ozet.cumle }}</h1>
+    <dl class="sayilar">
+      <div><dt>Bugün gelen</dt><dd>{{ ozet.bugun_gelen }}</dd></div>
+      <div><dt>Kargo bekleyen</dt><dd>{{ ozet.bekleyen }}</dd></div>
+      <div><dt>Geciken</dt><dd>{{ ozet.geciken }}</dd></div>
+      <div>
+        <dt>Zamanında kargo, son 7 gün</dt>
+        <dd>{% if ozet.oran is none %}Kargo yok{% else %}%{{ ozet.oran }} <small>{{ ozet.kargolanan }} kargo</small>{% endif %}</dd>
+      </div>
+    </dl>
+  </div>
+</header>
+
+<main class="ic">
+  {% if hatalar %}
+  <div class="hata" role="alert">
+    {% for hata in hatalar %}<p>{{ hata }}</p>{% endfor %}
+  </div>
+  {% endif %}
+
+  <details class="yeni"{% if hatalar and form.musteri is defined %} open{% endif %}>
+    <summary>Yeni sipariş ekle</summary>
+    <form method="post" action="{{ url_for('ekle') }}">
+      <label>Müşteri <input name="musteri" value="{{ form.musteri }}" maxlength="80" required></label>
+      <label>Ürün <input name="urun" value="{{ form.urun }}" maxlength="120" required></label>
+      <label>Tutar (TL) <input name="tutar" value="{{ form.tutar }}" inputmode="decimal" placeholder="249,90" required></label>
+      <label>Pazaryeri
+        <select name="pazaryeri" required>
+          {% for p in pazaryerleri %}<option{% if p == form.pazaryeri %} selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Sipariş tarihi <input type="date" name="siparis_tarihi" value="{{ form.siparis_tarihi }}" max="{{ bugun.isoformat() }}" required></label>
+      <button class="ana">Siparişi ekle</button>
+    </form>
+    <p class="not">Bu bir deneme uygulamasıdır. Lütfen gerçek kişi bilgisi yazmayın.</p>
+  </details>
+
+  <form class="filtre" method="get">
+    <label>Pazaryeri
+      <select name="pazaryeri">
+        <option value="">Hepsi</option>
+        {% for p in pazaryerleri %}<option{% if p == secili.pazaryeri %} selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Durum
+      <select name="durum">
+        <option value="">Hepsi</option>
+        {% for kod, ad in durumlar.items() %}<option value="{{ kod }}"{% if kod == secili.durum %} selected{% endif %}>{{ ad }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Kargo süresi
+      <select name="risk">
+        <option value="">Hepsi</option>
+        <option value="gecikti"{% if secili.risk == 'gecikti' %} selected{% endif %}>Geciken</option>
+        <option value="yaklasiyor"{% if secili.risk == 'yaklasiyor' %} selected{% endif %}>Süresi yaklaşan</option>
+      </select>
+    </label>
+    <button>Filtrele</button>
+    {% if secili %}<a href="{{ url_for('liste') }}">Filtreyi kaldır</a>{% endif %}
+    <p class="adet">{{ siparisler|length }} / {{ toplam }} sipariş</p>
+  </form>
+
+  {% if siparisler %}
+  <table>
+    <thead>
+      <tr><th>Kargo süresi</th><th>Müşteri ve ürün</th><th>Pazaryeri</th><th class="sag">Tutar</th><th>Durum</th><th>İşlem</th></tr>
+    </thead>
+    <tbody>
+      {% for s in siparisler %}
+      <tr class="{{ s.risk }}">
+        <td data-ad="Kargo süresi"><strong class="sure">{{ s|sure_yazisi }}</strong><small>Son gün {{ s.son_gun|tarih }}</small></td>
+        <td data-ad="Müşteri">{{ s.musteri }}<small>{{ s.urun }}</small></td>
+        <td data-ad="Pazaryeri">{{ s.pazaryeri }}</td>
+        <td data-ad="Tutar" class="sag">{{ s.tutar|para }}</td>
+        <td data-ad="Durum">{{ durumlar[s.durum] }}</td>
+        <td data-ad="İşlem">
+          {% for yeni in gecisler[s.durum] %}
+          <form method="post" action="{{ url_for('durum_degistir', no=s.id, **secili) }}">
+            <button name="durum" value="{{ yeni }}" aria-label="{{ s.musteri }}, {{ s.urun }}: {{ durumlar[yeni] }} yap">{{ {'kargoda': 'Kargoya ver', 'teslim_edildi': 'Teslim edildi', 'iade': 'İade al'}[yeni] }}</button>
+          </form>
+          {% else %}<span class="bos-islem">Tamamlandı</span>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="bos">Bu filtreye uyan sipariş yok.</p>
+  {% endif %}
+
+  <footer>Bütün siparişler uydurma örnek veridir. Kargo süreleri de örnektir, pazaryerlerinin gerçek kurallarını göstermez.</footer>
+</main>
+</body>
+</html>
