@@ -47,12 +47,24 @@ Gereken tek program [Docker Desktop](https://www.docker.com/products/docker-desk
 2. Testler geçerse Docker paketi AWS'nin paket deposuna (ECR) yüklenir.
 3. Sunucu yeni paketi indirip açar. Yeni sürüm açılmazsa kendiliğinden bir öncekine döner.
 
+![Testler, Docker denemesi ve sunucuya yayın adımları yeşil](docs/yayin.png)
+
+Görüntü 29 Aralık 2026'daki yayından. Masraf çıkarmamak için sunucu sürekli açık tutulmuyor, bu yüzden görüntüdeki adres kapalı olabilir.
+
 | Yer | İşi |
 | --- | --- |
 | `terraform/main.tf` | Sunucu (EC2), güvenlik ayarları, paket deposu (ECR), yedek alanı (S3) |
 | `terraform/izinler.tf` | Sunucunun ve GitHub'ın AWS'de neye izni olduğu |
 | `terraform/izleme.tf` | Kayıtlar, site çökünce e-posta gönderen alarm (CloudWatch) |
 | `sunucu/` | Sunucuda çalışan dosyalar: kurulum, yayın, nabız kontrolü, gece yedeği |
+
+### Site çökerse nasıl anlaşılır?
+
+Sunucu her dakika siteyi dışarıdaki bir ziyaretçi gibi dener ve sonucu CloudWatch'a yollar. Site 3 dakika açılmazsa alarm çalar ve e-posta gider. Aşağıda uygulama yüklenmeden önce alarm kırmızı, site açılınca yeşil:
+
+![CloudWatch alarmı: site kapalıyken kırmızı, açılınca yeşil](docs/alarm.png)
+
+### Güvenlik ve masraf
 
 - **Anahtar saklanmaz:** GitHub, AWS'ye OIDC ile kısa süreli izin alarak bağlanır. Sunucuda SSH kapısı kapalıdır.
 - **Masraf:** Sunucu sürekli açık tutulmaz. Gerektiğinde kurulur, iş bitince silinir.
