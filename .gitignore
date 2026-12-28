@@ -2,7 +2,8 @@
 .env
 *.pem
 *.tfstate*
-.terraform/
+*.tfvars
+.terraform
 
 # Python
 __pycache__/

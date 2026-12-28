@@ -39,13 +39,39 @@ Gereken tek program [Docker Desktop](https://www.docker.com/products/docker-desk
 | `Dockerfile`, `compose.yaml` | Uygulama ve veritabanını birlikte paketleyip başlatır |
 | `.github/workflows/test.yml` | Her değişiklikte testleri çalıştırır, sonra uygulamayı Docker ile açıp dener |
 
-**Araçlar:** Python (Flask), PostgreSQL, Docker, GitHub Actions
+**Araçlar:** Python (Flask), PostgreSQL, Docker, GitHub Actions, Terraform, AWS (EC2, ECR, S3, CloudWatch, IAM), Caddy
 
-## Sırada ne var?
+## AWS'de nasıl yayınlanıyor?
 
-- [ ] Terraform ile AWS sunucusu
-- [ ] Testten geçen sürümün kendiliğinden yayına çıkması
-- [ ] CloudWatch ile izleme, S3'e gece yedeği
+1. `main` dalına kod gelir, GitHub Actions testleri çalıştırır.
+2. Testler geçerse Docker paketi AWS'nin paket deposuna (ECR) yüklenir.
+3. Sunucu yeni paketi indirip açar. Yeni sürüm açılmazsa kendiliğinden bir öncekine döner.
+
+| Yer | İşi |
+| --- | --- |
+| `terraform/main.tf` | Sunucu (EC2), güvenlik ayarları, paket deposu (ECR), yedek alanı (S3) |
+| `terraform/izinler.tf` | Sunucunun ve GitHub'ın AWS'de neye izni olduğu |
+| `terraform/izleme.tf` | Kayıtlar, site çökünce e-posta gönderen alarm (CloudWatch) |
+| `sunucu/` | Sunucuda çalışan dosyalar: kurulum, yayın, nabız kontrolü, gece yedeği |
+
+- **Anahtar saklanmaz:** GitHub, AWS'ye OIDC ile kısa süreli izin alarak bağlanır. Sunucuda SSH kapısı kapalıdır.
+- **Masraf:** Sunucu sürekli açık tutulmaz. Gerektiğinde kurulur, iş bitince silinir.
+
+### Kurma ve silme (AWS CloudShell)
+
+```
+git clone https://github.com/Mertixd/siparis_takip.git
+cd siparis_takip/terraform
+bash hazirla.sh
+terraform plan
+terraform apply
+```
+
+Sonra GitHub'da **Settings > Secrets and variables > Actions > Variables** altına iki değişken eklenir: `AWS_ROL` (`terraform apply` sonunda yazan `github_rolu` değeri) ve `YAYIN` (`acik`). Actions sayfasından "Testler" çalıştırılınca site yayına çıkar.
+
+Her şeyi silmek için `YAYIN` değişkeni `kapali` yapılır ve `terraform destroy` çalıştırılır.
+
+Terraform'un durum dosyası CloudShell'de durur. Tek kişilik bu proje için yeterli, ekip olsaydı S3'te tutulurdu.
 
 ## Notlar
 

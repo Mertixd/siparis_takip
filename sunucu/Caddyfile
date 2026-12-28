@@ -1,0 +1,14 @@
+{
+	email {$EPOSTA}
+}
+
+{$SITE_ADRESI} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		-Server
+	}
+	reverse_proxy web:8000
+}

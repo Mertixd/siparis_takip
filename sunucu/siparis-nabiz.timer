@@ -1,0 +1,8 @@
+[Unit]
+Description=Sipariş Takip: site ayakta mı
+
+[Timer]
+OnCalendar=minutely
+
+[Install]
+WantedBy=timers.target

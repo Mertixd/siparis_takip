@@ -1,0 +1,6 @@
+[Unit]
+Description=Sipariş Takip: yedek al ve örnek verilere dön
+
+[Service]
+Type=oneshot
+ExecStart=/opt/siparis/gece.sh

@@ -1,0 +1,57 @@
+# Sunucudaki kurulum. Yereldekinden farkı: hazır paketi ECR'den indirir,
+# önünde https sağlayan Caddy vardır ve kayıtlar CloudWatch'a gider.
+x-kayit: &kayit
+  driver: awslogs
+  options:
+    awslogs-region: ${BOLGE}
+    awslogs-group: /siparis-takip
+    tag: "{{.Name}}"
+
+services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siparis
+      POSTGRES_DB: siparis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - veri:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siparis -d siparis"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *kayit
+
+  web:
+    image: ${IMAJ:?}:${ETIKET:?}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://siparis:${POSTGRES_PASSWORD}@db:5432/siparis
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/saglik', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging: *kayit
+
+  caddy:
+    image: public.ecr.aws/docker/library/caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADRESI: ${SITE_ADRESI:?}
+      EPOSTA: ${EPOSTA:?}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - sertifika:/data
+    depends_on: [web]
+    logging: *kayit
+
+volumes:
+  veri:
+  sertifika:

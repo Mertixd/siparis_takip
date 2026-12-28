@@ -1,0 +1,8 @@
+[Unit]
+Description=Sipariş Takip: yedek al ve örnek verilere dön
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Istanbul
+
+[Install]
+WantedBy=timers.target

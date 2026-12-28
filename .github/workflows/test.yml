@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Actions sayfasından elle de başlatılabilir.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -54,3 +56,72 @@ jobs:
       - name: Hata olursa kayıtları göster
         if: failure()
         run: docker compose logs
+
+  yayin:
+    name: Sunucuya yayınla
+    needs: [test, docker]
+    # Sunucu kapalıyken bu iş atlanır: YAYIN değişkeni "acik" olmalı.
+    if: github.ref == 'refs/heads/main' && vars.YAYIN == 'acik'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: yayin
+    env:
+      AWS_REGION: eu-central-1
+      DEPO: siparis-takip
+      ETIKET: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+      # AWS anahtarı saklamıyoruz. GitHub kimliğini kanıtlar, AWS kısa süreli izin verir.
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROL }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Docker paketini hazırla ve ECR'ye yükle
+        run: |
+          hesap=$(aws sts get-caller-identity --query Account --output text)
+          kayit="$hesap.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$kayit"
+          if aws ecr describe-images --repository-name "$DEPO" --image-ids imageTag="$ETIKET" > /dev/null 2>&1; then
+            echo "Bu sürüm zaten yüklü."
+          else
+            docker build --tag "$kayit/$DEPO:$ETIKET" .
+            docker push "$kayit/$DEPO:$ETIKET"
+          fi
+
+      - name: Sunucuya yeni sürümü aç
+        run: |
+          read -r sunucu ip <<< "$(aws ec2 describe-instances \
+            --filters Name=tag:Proje,Values="$DEPO" Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].[InstanceId,PublicIpAddress]' --output text)"
+          [ "$sunucu" != None ] || { echo "Çalışan sunucu bulunamadı."; exit 1; }
+          echo "ADRES=https://siparis-${ip//./-}.sslip.io" >> "$GITHUB_ENV"
+
+          # Sunucu yeni kurulduysa komut almaya hazır olması birkaç dakika sürebilir.
+          for deneme in $(seq 20); do
+            if komut=$(aws ssm send-command --document-name "$DEPO-yayinla" \
+              --instance-ids "$sunucu" --parameters "Etiket=$ETIKET" \
+              --query Command.CommandId --output text); then
+              break
+            fi
+            [ "$deneme" -lt 20 ] || exit 1
+            sleep 15
+          done
+
+          for _ in $(seq 100); do
+            sleep 10
+            durum=$(aws ssm get-command-invocation --command-id "$komut" --instance-id "$sunucu" \
+              --query Status --output text)
+            case $durum in Pending | InProgress | Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$komut" --instance-id "$sunucu" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          [ "$durum" = Success ]
+
+      - name: Site dışarıdan açılıyor mu
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 10 --retry-all-errors "$ADRES/saglik"
+          echo "Site yayında: $ADRES" >> "$GITHUB_STEP_SUMMARY"

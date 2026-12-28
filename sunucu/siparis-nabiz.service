@@ -1,0 +1,6 @@
+[Unit]
+Description=Sipariş Takip: site ayakta mı
+
+[Service]
+Type=oneshot
+ExecStart=/opt/siparis/nabiz.sh
