@@ -1,5 +1,7 @@
 # Sipariş Takip
 
+**Türkçe** | [English](README.en.md)
+
 [![Testler](https://github.com/Mertixd/siparis_takip/actions/workflows/test.yml/badge.svg)](https://github.com/Mertixd/siparis_takip/actions/workflows/test.yml)
 
 Farklı pazaryerlerinden gelen siparişleri tek ekranda toplar ve kargosu gecikecek siparişi **gecikmeden önce** gösterir.
@@ -42,6 +44,8 @@ Gereken tek program [Docker Desktop](https://www.docker.com/products/docker-desk
 **Araçlar:** Python (Flask), PostgreSQL, Docker, GitHub Actions, Terraform, AWS (EC2, ECR, S3, CloudWatch, IAM), Caddy
 
 ## AWS'de nasıl yayınlanıyor?
+
+![Mimari: kod GitHub Actions'tan geçip AWS'deki sunucuya ulaşır](docs/mimari.png)
 
 1. `main` dalına kod gelir, GitHub Actions testleri çalıştırır.
 2. Testler geçerse Docker paketi AWS'nin paket deposuna (ECR) yüklenir.
@@ -88,4 +92,5 @@ Terraform'un durum dosyası CloudShell'de durur. Tek kişilik bu proje için yet
 ## Notlar
 
 - Bütün siparişler uydurma. Kargo süreleri de örnek, pazaryerlerinin gerçek kurallarını göstermez.
+- Önceki sürüme dönme ve gece yedeği yazıldı, AWS'de henüz canlı denenmedi.
 - Kod yapay zekâ (Claude) yardımıyla yazıldı.
